@@ -42,16 +42,37 @@
   </main>
 
 <script>
-// Los datos llegan en el link: ?n=1&c=Ana&p=Cupcake&q=3&t=3600&f=24/11/2026 08:00
+// Los datos llegan en el link. Cada producto repite p (nombre), q (cantidad) y s (subtotal):
+// ?n=1&c=Ana&f=24/11/2026 08:00&t=28600&p=Cupcake&q=3&s=3600&p=Torta&q=1&s=25000
 var datos = new URLSearchParams(location.search);
 var contenido = document.getElementById("contenido");
 
 var numero = (datos.get("n") || "").slice(0, 20);
 var cliente = (datos.get("c") || "Consumidor Final").slice(0, 60);
-var producto = (datos.get("p") || "").slice(0, 60);
-var cantidad = Number(datos.get("q"));
-var total = Number(datos.get("t"));
 var fecha = (datos.get("f") || "").slice(0, 30);
+var totalTexto = datos.get("t");
+var hayTotal = totalTexto !== null && totalTexto !== "";
+
+var nombres = datos.getAll("p");
+var cantidades = datos.getAll("q");
+var subtotales = datos.getAll("s");
+
+// Armar la lista de productos (máximo 30)
+var items = [];
+for (var i = 0; i < nombres.length && i < 30; i++) {
+  var cant = Number(cantidades[i]);
+  // Si no viene el subtotal (link de un solo producto), se usa el total
+  var sub = i < subtotales.length ? Number(subtotales[i]) : (hayTotal ? Number(totalTexto) : NaN);
+  if (nombres[i] && cant > 0 && !isNaN(sub)) {
+    items.push({ nombre: nombres[i].slice(0, 60), cantidad: cant, subtotal: sub });
+  }
+}
+
+var total = hayTotal ? Number(totalTexto) : NaN;
+if (isNaN(total)) {
+  total = 0;
+  items.forEach(function (it) { total += it.subtotal; });
+}
 
 function dinero(n) {
   return "$" + n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
@@ -72,7 +93,7 @@ function fila(titulo, valor) {
   return f;
 }
 
-if (!producto || !(cantidad > 0) || isNaN(total)) {
+if (items.length === 0) {
   contenido.appendChild(crear("p", "No hay datos de factura. Escanea el código QR de tu compra.", "vacio"));
 } else {
   if (numero) document.getElementById("titulo").textContent = "Factura digital N° " + numero;
@@ -86,11 +107,13 @@ if (!producto || !(cantidad > 0) || isNaN(total)) {
   cab.appendChild(crear("th", "Cant.", "num"));
   cab.appendChild(crear("th", "Valor", "num"));
   tabla.appendChild(cab);
-  var linea = crear("tr");
-  linea.appendChild(crear("td", producto));
-  linea.appendChild(crear("td", String(cantidad), "num"));
-  linea.appendChild(crear("td", dinero(total), "num"));
-  tabla.appendChild(linea);
+  items.forEach(function (it) {
+    var linea = crear("tr");
+    linea.appendChild(crear("td", it.nombre));
+    linea.appendChild(crear("td", String(it.cantidad), "num"));
+    linea.appendChild(crear("td", dinero(it.subtotal), "num"));
+    tabla.appendChild(linea);
+  });
   contenido.appendChild(tabla);
 
   var caja = crear("div", undefined, "total");
