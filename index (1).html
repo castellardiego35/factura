@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factura · Cakes & Love</title>
+<style>
+  :root { --fondo:#fbe0ea; --tarjeta:#ffffff; --texto:#3b2420; --suave:#7d5f59; --rosa:#b0235a; --linea:#f0cfd6; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px 14px 40px; background:var(--fondo); color:var(--texto);
+         font-family: "Segoe UI", system-ui, -apple-system, sans-serif; line-height:1.4; }
+  .factura { max-width:420px; margin:0 auto; background:var(--tarjeta); border-radius:16px;
+             overflow:hidden; box-shadow:0 4px 18px rgba(176,35,90,.15); }
+  .cabecera { background:var(--rosa); color:#fff; text-align:center; padding:22px 16px; }
+  .cabecera h1 { margin:0; font-family: Georgia, serif; font-size:1.6rem; font-style:italic; }
+  .cabecera p { margin:4px 0 0; font-size:.95rem; opacity:.9; }
+  .cuerpo { padding:18px 20px 22px; }
+  .fila { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--linea); }
+  .fila span:first-child { color:var(--suave); }
+  .fila span:last-child { font-weight:600; text-align:right; word-break:break-word; }
+  .detalle { margin:18px 0 6px; font-weight:700; color:var(--rosa); }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th, td { text-align:left; padding:8px 4px; border-bottom:1px solid var(--linea); }
+  th { color:var(--suave); font-weight:600; font-size:.85rem; }
+  td.num, th.num { text-align:right; }
+  .total { display:flex; justify-content:space-between; align-items:center; margin-top:16px;
+           background:var(--fondo); border-radius:12px; padding:14px 16px; }
+  .total span:first-child { font-weight:700; }
+  .total span:last-child { font-size:1.5rem; font-weight:800; color:var(--rosa); }
+  .gracias { text-align:center; margin:18px 0 0; color:var(--suave); }
+  .aviso { text-align:center; margin:14px 0 0; font-size:.78rem; color:var(--suave); }
+  .vacio { padding:30px 20px; text-align:center; color:var(--suave); }
+</style>
+</head>
+<body>
+  <main class="factura">
+    <div class="cabecera">
+      <h1>Cakes &amp; Love</h1>
+      <p id="titulo">Comprobante digital de compra</p>
+    </div>
+    <div class="cuerpo" id="contenido"></div>
+  </main>
+
+<script>
+// Los datos llegan en el link. Cada producto repite p (nombre), q (cantidad) y s (subtotal):
+// ?n=1&c=Ana&f=24/11/2026 08:00&t=28600&p=Cupcake&q=3&s=3600&p=Torta&q=1&s=25000
+var datos = new URLSearchParams(location.search);
+var contenido = document.getElementById("contenido");
+
+var numero = (datos.get("n") || "").slice(0, 20);
+var cliente = (datos.get("c") || "Consumidor Final").slice(0, 60);
+var fecha = (datos.get("f") || "").slice(0, 30);
+var totalTexto = datos.get("t");
+var hayTotal = totalTexto !== null && totalTexto !== "";
+
+var nombres = datos.getAll("p");
+var cantidades = datos.getAll("q");
+var subtotales = datos.getAll("s");
+
+// Armar la lista de productos (máximo 30)
+var items = [];
+for (var i = 0; i < nombres.length && i < 30; i++) {
+  var cant = Number(cantidades[i]);
+  // Si no viene el subtotal (link de un solo producto), se usa el total
+  var sub = i < subtotales.length ? Number(subtotales[i]) : (hayTotal ? Number(totalTexto) : NaN);
+  if (nombres[i] && cant > 0 && !isNaN(sub)) {
+    items.push({ nombre: nombres[i].slice(0, 60), cantidad: cant, subtotal: sub });
+  }
+}
+
+var total = hayTotal ? Number(totalTexto) : NaN;
+if (isNaN(total)) {
+  total = 0;
+  items.forEach(function (it) { total += it.subtotal; });
+}
+
+function dinero(n) {
+  return "$" + n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+}
+
+// Crea un elemento con texto (textContent evita que alguien meta código raro en el link)
+function crear(etiqueta, texto, clase) {
+  var el = document.createElement(etiqueta);
+  if (texto !== undefined) el.textContent = texto;
+  if (clase) el.className = clase;
+  return el;
+}
+
+function fila(titulo, valor) {
+  var f = crear("div", undefined, "fila");
+  f.appendChild(crear("span", titulo));
+  f.appendChild(crear("span", valor));
+  return f;
+}
+
+if (items.length === 0) {
+  contenido.appendChild(crear("p", "No hay datos de factura. Escanea el código QR de tu compra.", "vacio"));
+} else {
+  if (numero) document.getElementById("titulo").textContent = "Factura digital N° " + numero;
+  if (fecha) contenido.appendChild(fila("Fecha", fecha));
+  contenido.appendChild(fila("Cliente", cliente));
+
+  contenido.appendChild(crear("p", "Detalle", "detalle"));
+  var tabla = crear("table");
+  var cab = crear("tr");
+  cab.appendChild(crear("th", "Producto"));
+  cab.appendChild(crear("th", "Cant.", "num"));
+  cab.appendChild(crear("th", "Valor", "num"));
+  tabla.appendChild(cab);
+  items.forEach(function (it) {
+    var linea = crear("tr");
+    linea.appendChild(crear("td", it.nombre));
+    linea.appendChild(crear("td", String(it.cantidad), "num"));
+    linea.appendChild(crear("td", dinero(it.subtotal), "num"));
+    tabla.appendChild(linea);
+  });
+  contenido.appendChild(tabla);
+
+  var caja = crear("div", undefined, "total");
+  caja.appendChild(crear("span", "Total pagado"));
+  caja.appendChild(crear("span", dinero(total)));
+  contenido.appendChild(caja);
+
+  contenido.appendChild(crear("p", "¡Gracias por tu compra! ♡", "gracias"));
+  contenido.appendChild(crear("p", "Comprobante digital de compra. No reemplaza una factura electrónica con validez legal.", "aviso"));
+}
+</script>
+</body>
+</html>
